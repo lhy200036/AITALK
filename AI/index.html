@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>小芯学长 · 地理AI</title>
+    <style>
+        :root {
+            --bg-primary: #f2f2f7;
+            --bg-glass: rgba(255, 255, 255, 0.55);
+            --blur-strength: 24px;
+            --accent: #007aff;
+            --text-primary: #1c1c1e;
+            --text-secondary: #6e6e73;
+            --text-tertiary: #aeaeb2;
+            --bubble-user: #007aff;
+            --bubble-ai: #e9e9eb;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+            --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
+            --radius-md: 18px;
+            --radius-xl: 32px;
+            --transition-smooth: 0.35s cubic-bezier(0.25, 0.1, 0.25, 1);
+            --safe-bottom: env(safe-area-inset-bottom, 16px);
+            --font-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: var(--font-system);
+            background: radial-gradient(ellipse at 50% 30%, #eef0f5 0%, #dcdce4 60%, #c8c8d4 100%);
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none; -webkit-user-select: none;
+        }
+        .app-container {
+            width: 420px; max-width: 100vw; height: 92vh; max-height: 880px; min-height: 640px;
+            display: flex; flex-direction: column;
+            background: rgba(242,242,247,0.45);
+            backdrop-filter: blur(var(--blur-strength));
+            -webkit-backdrop-filter: blur(var(--blur-strength));
+            border-radius: var(--radius-xl);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5) inset;
+            overflow: hidden; position: relative;
+        }
+        .status-bar-decor {
+            height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px; background: rgba(255,255,255,0.3);
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid rgba(255,255,255,0.4);
+        }
+        .status-dot {
+            width: 7px; height: 7px; border-radius: 50%; background: #34c759;
+            box-shadow: 0 0 8px rgba(52,199,89,0.5); animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%,100%{ box-shadow: 0 0 6px rgba(52,199,89,0.4); }
+            50%{ box-shadow: 0 0 14px rgba(52,199,89,0.8); }
+        }
+        .status-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.5px; }
+        .status-indicator { display: flex; align-items: center; gap: 7px; }
+
+        .animation-area {
+            flex: 2; display: flex; align-items: center; justify-content: center;
+            position: relative; overflow: hidden; min-height: 0;
+            background: radial-gradient(ellipse at 50% 55%, rgba(200,210,230,0.25) 0%, transparent 70%),
+                        radial-gradient(ellipse at 50% 80%, rgba(180,190,210,0.15) 0%, transparent 60%);
+        }
+        .stage-floor {
+            position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%);
+            width: 65%; height: 12px;
+            background: radial-gradient(ellipse, rgba(0,0,0,0.10) 0%, transparent 70%);
+            border-radius: 50%; pointer-events: none;
+        }
+        .avatar-wrapper {
+            position: relative; width: 70%; max-width: 300px; height: auto;
+            aspect-ratio: 9/16; display: flex; align-items: center; justify-content: center; z-index: 2;
+        }
+        #avatarVideo {
+            width: 100%; height: 100%; object-fit: contain; border-radius: 20px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+        }
+        .state-badge {
+            position: absolute; bottom: 12%; left: 50%; transform: translateX(-50%);
+            padding: 6px 16px; border-radius: 20px;
+            background: rgba(255,255,255,0.6); backdrop-filter: blur(10px);
+            font-size: 11px; font-weight: 600; color: var(--text-secondary);
+            letter-spacing: 0.8px; z-index: 5; box-shadow: var(--shadow-sm);
+        }
+        .divider-line {
+            height: 1px; flex-shrink: 0;
+            background: linear-gradient(90deg, transparent, rgba(0,0,0,0.06) 20%, rgba(0,0,0,0.08) 50%, rgba(0,0,0,0.06) 80%, transparent);
+        }
+        .chat-panel {
+            flex: 1; display: flex; flex-direction: column;
+            background: rgba(255,255,255,0.35); backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px); border-top: 1px solid rgba(255,255,255,0.5);
+            min-height: 0; position: relative;
+        }
+        .messages-list {
+            flex: 1; overflow-y: auto; padding: 12px 14px;
+            display: flex; flex-direction: column; gap: 8px;
+            scroll-behavior: smooth; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        }
+        .messages-list::-webkit-scrollbar { width: 3px; }
+        .messages-list::-webkit-scrollbar-track { background: transparent; }
+        .messages-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 10px; }
+
+        .message-bubble {
+            max-width: 82%; padding: 10px 15px; border-radius: var(--radius-md);
+            font-size: 14px; line-height: 1.5; word-break: break-word;
+            animation: messageIn 0.35s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        @keyframes messageIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.94); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .message-bubble.user {
+            align-self: flex-end; background: var(--bubble-user); color: #fff;
+            border-radius: 18px 18px 6px 18px; box-shadow: 0 2px 8px rgba(0,122,255,0.25);
+        }
+        .message-bubble.ai {
+            align-self: flex-start; background: rgba(255,255,255,0.7);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            color: var(--text-primary); border-radius: 18px 18px 18px 6px;
+            box-shadow: var(--shadow-sm); border: 1px solid rgba(255,255,255,0.5);
+        }
+        .message-time { font-size: 9px; color: rgba(255,255,255,0.7); margin-top: 3px; text-align: right; }
+        .message-bubble.ai .message-time { color: var(--text-tertiary); text-align: left; }
+
+        .typing-indicator {
+            align-self: flex-start; display: flex; gap: 5px; padding: 10px 15px;
+            background: rgba(255,255,255,0.7); backdrop-filter: blur(8px);
+            border-radius: 18px; box-shadow: var(--shadow-sm);
+        }
+        .typing-dot {
+            width: 7px; height: 7px; border-radius: 50%; background: var(--text-tertiary);
+            animation: typingBounce 1.3s ease-in-out infinite;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typingBounce {
+            0%,60%,100%{ transform: translateY(0); opacity: 0.4; }
+            30%{ transform: translateY(-8px); opacity: 1; }
+        }
+
+        .input-area {
+            display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+            padding-bottom: calc(10px + var(--safe-bottom));
+            background: rgba(255,255,255,0.4); backdrop-filter: blur(24px);
+            border-top: 1px solid rgba(255,255,255,0.45); flex-shrink: 0;
+        }
+        .input-wrapper {
+            flex: 1; display: flex; align-items: center; background: rgba(255,255,255,0.65);
+            backdrop-filter: blur(10px); border-radius: 22px; padding: 4px 6px 4px 16px;
+            box-shadow: var(--shadow-sm); border: 1px solid rgba(255,255,255,0.6);
+            transition: all var(--transition-smooth);
+        }
+        .input-wrapper:focus-within {
+            box-shadow: var(--shadow-md), 0 0 0 3px rgba(0,122,255,0.15);
+            border-color: rgba(0,122,255,0.3); background: rgba(255,255,255,0.8);
+        }
+        .chat-input {
+            flex: 1; border: none; background: transparent; font-size: 14px;
+            color: var(--text-primary); outline: none; padding: 8px 0;
+        }
+        .chat-input::placeholder { color: var(--text-tertiary); }
+
+        .btn-icon {
+            width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(255,255,255,0.6); backdrop-filter: blur(6px);
+            color: var(--text-secondary); box-shadow: var(--shadow-sm);
+            transition: all var(--transition-smooth); flex-shrink: 0;
+        }
+        .btn-icon:active { transform: scale(0.92); background: rgba(0,0,0,0.05); }
+        .btn-send { background: var(--accent); color: #fff; }
+        .btn-send:active { background: #0066d6; }
+        .btn-voice.recording { background: #ff3b30; color: #fff; animation: recordPulse 1s infinite; }
+        @keyframes recordPulse {
+            0%,100%{ box-shadow:0 0 0 4px rgba(255,59,48,0.2); }
+            50%{ box-shadow:0 0 0 14px rgba(255,59,48,0.05); }
+        }
+        .toast {
+            position: absolute; top: -42px; left: 50%; transform: translateX(-50%);
+            background: rgba(30,30,35,0.88); backdrop-filter: blur(10px);
+            color: #fff; padding: 8px 18px; border-radius: 20px; font-size: 12px;
+            pointer-events: none; opacity: 0; transition: opacity 0.3s;
+            z-index: 20; white-space: nowrap;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+        @media (max-width: 440px) {
+            .app-container { width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; }
+            .animation-area { flex: 1.8; }
+            .avatar-wrapper { width: 65%; max-width: 240px; }
+            .message-bubble { max-width: 88%; font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container" id="app">
+        <div class="status-bar-decor">
+            <div class="status-indicator"><div class="status-dot"></div><span class="status-label" id="statusLabel">待机中</span></div>
+            <span style="font-size:10px;color:var(--text-tertiary);">小芯学长</span>
+        </div>
+
+        <div class="animation-area" id="animationArea">
+            <div class="stage-floor" id="stageFloor"></div>
+            <div class="avatar-wrapper" id="avatarWrapper">
+                <video id="avatarVideo" muted playsinline></video>
+            </div>
+            <div class="state-badge" id="stateBadge">✦ 待机</div>
+        </div>
+
+        <div class="divider-line"></div>
+
+        <div class="chat-panel" id="chatPanel">
+            <div class="toast" id="toast"></div>
+            <div class="messages-list" id="messagesList">
+                <div class="message-bubble ai">
+                    嗨！我是小芯学长，地理课代表就是我～ 山川河流、气候洋流，尽管问！😎🌍
+                    <div class="message-time">刚刚</div>
+                </div>
+            </div>
+            <div class="input-area">
+                <button class="btn-icon btn-voice" id="btnVoice" aria-label="语音输入">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                </button>
+                <div class="input-wrapper">
+                    <input type="text" class="chat-input" id="chatInput" placeholder="问小芯学长地理问题..." autocomplete="off" maxlength="500">
+                </div>
+                <button class="btn-icon btn-send" id="btnSend" aria-label="发送">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            // ==================== 配置 ====================
+            const API_KEY = 'sk-33323e4bc21e4535aa3117dd31f5122d';
+            const API_URL = 'https://api.deepseek.com/chat/completions';
+            const MODEL_NAME = 'deepseek-v4-pro';
+
+            const VIDEO_SOURCES = {
+                idle: ['idle1.mp4', 'idle2.mp4'],
+                thinking: ['thinking.mp4'],
+                speaking: ['speaking.mp4']
+            };
+
+            // 极简系统提示 + 动态日期注入（稍后拼接）
+            const BASE_SYSTEM_PROMPT = `你是“小芯学长”，一个K12地理学霸。规则：
+- 回答必须简短精炼，控制在1-3句话内，用要点形式呈现地理知识。
+- 先承接用户的话，再快速引出地理知识点。
+- 如果需要实时信息（如天气、最新数据），可使用搜索功能。
+- 语气亲切、像给好朋友讲重点。不要长篇大论。
+- 当前日期：【{currentDate}】。如果用户问日期/星期，直接回答，不要搜索。`;
+
+            const TOOLS = [{
+                type: "function",
+                function: {
+                    name: "web_search",
+                    description: "搜索互联网获取实时地理信息、天气、最新数据等",
+                    parameters: {
+                        type: "object",
+                        properties: {
+                            query: { type: "string", description: "搜索关键词" }
+                        },
+                        required: ["query"]
+                    }
+                }
+            }];
+
+            // ==================== DOM元素 ====================
+            const avatarWrapper = document.getElementById('avatarWrapper');
+            const stageFloor = document.getElementById('stageFloor');
+            const stateBadge = document.getElementById('stateBadge');
+            const statusLabel = document.getElementById('statusLabel');
+            const messagesList = document.getElementById('messagesList');
+            const chatInput = document.getElementById('chatInput');
+            const btnSend = document.getElementById('btnSend');
+            const btnVoice = document.getElementById('btnVoice');
+            const toast = document.getElementById('toast');
+            const avatarVideo = document.getElementById('avatarVideo');
+
+            const ANIMATION_STATES = { IDLE: 'idle', THINKING: 'thinking', SPEAKING: 'speaking' };
+            let currentState = ANIMATION_STATES.IDLE;
+            let isRecording = false;
+            let conversationHistory = [];
+            let toastTimer = null;
+            let idleCounter = 0;
+            const IDLE1_INTERVAL = 20;
+            let pendingState = null;
+            let isVideoPlaying = false;
+
+            avatarVideo.loop = false;
+
+            avatarVideo.addEventListener('ended', () => {
+                isVideoPlaying = false;
+                if (pendingState) {
+                    applyPendingState();
+                } else {
+                    avatarVideo.currentTime = 0;
+                    avatarVideo.play().catch(() => {});
+                    isVideoPlaying = true;
+                }
+            });
+            avatarVideo.addEventListener('play', () => { isVideoPlaying = true; });
+
+            function applyPendingState() {
+                if (!pendingState) return;
+                const target = pendingState;
+                pendingState = null;
+                currentState = target;
+                updateUIForState(target);
+                const src = getVideoSourceForState(target);
+                if (avatarVideo.getAttribute('data-current-src') !== src) {
+                    avatarVideo.src = src;
+                    avatarVideo.setAttribute('data-current-src', src);
+                }
+                avatarVideo.currentTime = 0;
+                avatarVideo.play().catch(() => {});
+            }
+
+            function getVideoSourceForState(state) {
+                if (state === ANIMATION_STATES.IDLE) {
+                    idleCounter++;
+                    return idleCounter % IDLE1_INTERVAL === 0 ? VIDEO_SOURCES.idle[0] : VIDEO_SOURCES.idle[1];
+                }
+                return VIDEO_SOURCES[state][0];
+            }
+
+            function updateUIForState(state) {
+                Object.values(ANIMATION_STATES).forEach(s => {
+                    avatarWrapper.classList.remove(s);
+                    stageFloor.classList.remove(s);
+                    stateBadge.classList.remove(s);
+                });
+                avatarWrapper.classList.add(state);
+                stageFloor.classList.add(state);
+                stateBadge.classList.add(state);
+                const labels = {
+                    idle: ['✦ 待机', '待机中'],
+                    thinking: ['◉ 搜索/思考', '翻书查资料'],
+                    speaking: ['◆ 讲解', '小芯学长开讲啦']
+                };
+                stateBadge.textContent = labels[state][0];
+                statusLabel.textContent = labels[state][1];
+            }
+
+            function setAnimationState(newState) {
+                if (newState === currentState && !pendingState) {
+                    if (avatarVideo.paused) avatarVideo.play().catch(() => {});
+                    return;
+                }
+                if (pendingState && pendingState !== newState) {
+                    pendingState = newState;
+                    return;
+                }
+                if (!isVideoPlaying || avatarVideo.paused || avatarVideo.ended) {
+                    pendingState = null;
+                    currentState = newState;
+                    updateUIForState(newState);
+                    const src = getVideoSourceForState(newState);
+                    if (avatarVideo.getAttribute('data-current-src') !== src) {
+                        avatarVideo.src = src;
+                        avatarVideo.setAttribute('data-current-src', src);
+                    }
+                    avatarVideo.currentTime = 0;
+                    avatarVideo.play().catch(() => {});
+                } else {
+                    pendingState = newState;
+                }
+            }
+
+            function showToast(msg, dur = 2000) {
+                if (toastTimer) clearTimeout(toastTimer);
+                toast.textContent = msg;
+                toast.classList.add('show');
+                toastTimer = setTimeout(() => toast.classList.remove('show'), dur);
+            }
+
+            function addMessage(text, type = 'ai') {
+                const div = document.createElement('div');
+                div.className = `message-bubble ${type}`;
+                const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+                div.innerHTML = `${escapeHtml(text)}<div class="message-time">${time}</div>`;
+                messagesList.appendChild(div);
+                messagesList.scrollTop = messagesList.scrollHeight;
+                conversationHistory.push({ role: type === 'user' ? 'user' : 'assistant', content: text });
+            }
+
+            function addTypingIndicator() {
+                const ind = document.createElement('div');
+                ind.className = 'typing-indicator';
+                ind.id = 'typingIndicator';
+                ind.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+                messagesList.appendChild(ind);
+                messagesList.scrollTop = messagesList.scrollHeight;
+                return ind;
+            }
+
+            function removeTypingIndicator() {
+                const el = document.getElementById('typingIndicator');
+                if (el) el.remove();
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            function cleanTextForSpeech(text) {
+                return text.replace(/[^a-zA-Z0-9\u4e00-\u9fa5\s]/g, '').replace(/\s+/g, ' ').trim();
+            }
+
+            // 获取当前日期字符串
+            function getCurrentDateString() {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth() + 1;
+                const day = now.getDate();
+                const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+                const weekday = weekdays[now.getDay()];
+                return `${year}年${month}月${day}日 星期${weekday}`;
+            }
+
+            // ==================== 联网搜索实现 ====================
+            async function performWebSearch(query) {
+                try {
+                    const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+                    const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
+                    const resp = await fetch(proxyUrl);
+                    if (!resp.ok) throw new Error('代理请求失败');
+                    const data = await resp.json();
+                    if (data.AbstractText) return data.AbstractText;
+                    if (data.RelatedTopics?.length) return data.RelatedTopics[0].Text || '';
+                    return '未找到相关信息';
+                } catch (e) {
+                    console.warn('搜索失败:', e);
+                    return `搜索 "${query}" 时遇到网络问题，但我们可以基于已有知识回答。`;
+                }
+            }
+
+            // ==================== 核心 API 调用 ====================
+            async function callLLMWithTools(userMessage) {
+                const currentDate = getCurrentDateString();
+                const systemContent = BASE_SYSTEM_PROMPT.replace('{currentDate}', currentDate);
+
+                const messages = [
+                    { role: 'system', content: systemContent },
+                    ...conversationHistory.slice(-10).map(m => ({ role: m.role, content: m.content }))
+                ];
+
+                let response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${API_KEY}`
+                    },
+                    body: JSON.stringify({
+                        model: MODEL_NAME,
+                        messages: messages,
+                        tools: TOOLS,
+                        tool_choice: 'auto',
+                        temperature: 0.5,
+                    })
+                });
+
+                if (!response.ok) throw new Error(`API错误 (${response.status})`);
+                let data = await response.json();
+                const msg = data.choices[0].message;
+
+                if (msg.tool_calls && msg.tool_calls.length > 0) {
+                    const toolCall = msg.tool_calls[0];
+                    const searchQuery = JSON.parse(toolCall.function.arguments).query;
+                    showToast(`🔍 正在搜索：${searchQuery}`);
+                    const searchResult = await performWebSearch(searchQuery);
+
+                    messages.push({ role: 'assistant', content: null, tool_calls: [toolCall] });
+                    messages.push({ role: 'tool', tool_call_id: toolCall.id, content: searchResult });
+
+                    response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${API_KEY}`
+                        },
+                        body: JSON.stringify({
+                            model: MODEL_NAME,
+                            messages: messages,
+                            temperature: 0.5,
+                        })
+                    });
+                    if (!response.ok) throw new Error(`二次API错误 (${response.status})`);
+                    data = await response.json();
+                    return data.choices[0].message.content;
+                }
+
+                return msg.content;
+            }
+
+            async function speakText(text) {
+                const cleaned = cleanTextForSpeech(text);
+                console.log('[TTS]', cleaned);
+                const duration = Math.min(cleaned.length * 120, 4000);
+                await new Promise(resolve => setTimeout(resolve, duration));
+            }
+
+            async function handleSendMessage() {
+                const message = chatInput.value.trim();
+                if (!message) return;
+                if (currentState === ANIMATION_STATES.THINKING && pendingState === ANIMATION_STATES.THINKING) {
+                    showToast('小芯学长正在思考，稍等～');
+                    return;
+                }
+                chatInput.value = '';
+                chatInput.focus();
+                addMessage(message, 'user');
+                setAnimationState(ANIMATION_STATES.THINKING);
+                const typing = addTypingIndicator();
+
+                try {
+                    const reply = await callLLMWithTools(message);
+                    removeTypingIndicator();
+                    if (reply) {
+                        setAnimationState(ANIMATION_STATES.SPEAKING);
+                        addMessage(reply, 'ai');
+                        await speakText(reply);
+                        setAnimationState(ANIMATION_STATES.IDLE);
+                    } else {
+                        setAnimationState(ANIMATION_STATES.IDLE);
+                        showToast('小芯学长卡壳了，再试试？');
+                    }
+                } catch (e) {
+                    removeTypingIndicator();
+                    setAnimationState(ANIMATION_STATES.IDLE);
+                    console.error(e);
+                    showToast('网络或API错误，待会再试');
+                    addMessage('哎呀，网络开小差了，重试一下吧～ 🌐', 'ai');
+                }
+            }
+
+            async function toggleVoiceInput() {
+                if (currentState === ANIMATION_STATES.THINKING) {
+                    showToast('小芯学长还在思考哦');
+                    return;
+                }
+                if (!isRecording) {
+                    isRecording = true;
+                    btnVoice.classList.add('recording');
+                    showToast('🎤 语音功能预留中...');
+                    await new Promise(r => setTimeout(r, 2000));
+                    isRecording = false;
+                    btnVoice.classList.remove('recording');
+                } else {
+                    isRecording = false;
+                    btnVoice.classList.remove('recording');
+                }
+            }
+
+            btnSend.addEventListener('click', handleSendMessage);
+            btnVoice.addEventListener('click', toggleVoiceInput);
+            chatInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                }
+            });
+
+            function init() {
+                const defaultIdle = VIDEO_SOURCES.idle[1];
+                avatarVideo.src = defaultIdle;
+                avatarVideo.setAttribute('data-current-src', defaultIdle);
+                avatarVideo.currentTime = 0;
+                avatarVideo.play().catch(() => {});
+                idleCounter = 0;
+                updateUIForState(ANIMATION_STATES.IDLE);
+                currentState = ANIMATION_STATES.IDLE;
+                chatInput.focus();
+                console.log('🌟 小芯学长 (日期修复版) 已启动');
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>
